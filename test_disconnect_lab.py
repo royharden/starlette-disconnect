@@ -21,10 +21,11 @@ def report() -> dict:
     return REPORT
 
 
-def test_pinned_starlette_file_is_the_clone() -> None:
+def test_pinned_starlette_source_is_loaded() -> None:
     seen = report()
     assert seen["provenance"]["version"] == "1.10.0"
     assert seen["provenance"]["samefile"] is True
+    assert seen["provenance"]["requests"] == "starlette/requests.py"
     assert seen["pin"]["ok"] is True
     assert seen["pin"]["head"] == disconnect_lab.PIN
 

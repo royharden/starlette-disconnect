@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -21,7 +22,7 @@ from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 ROOT = Path(__file__).resolve().parent
-UPSTREAM = ROOT / "upstream"
+UPSTREAM = Path(os.environ.get("STARLETTE_SOURCE", str(ROOT / "upstream"))).resolve()
 PIN = "2745bbc5afa2f8ce900d290bedca2bc5d3f3cfe8"
 MessageList = list[dict[str, Any]]
 
@@ -63,7 +64,7 @@ def provenance() -> dict[str, Any]:
     digest = hashlib.sha256(loaded.read_bytes()).hexdigest()
     return {
         "version": starlette.__version__,
-        "requests": str(loaded),
+        "requests": pinned.relative_to(UPSTREAM).as_posix() if loaded == pinned else None,
         "samefile": loaded == pinned,
         "sha256": digest,
     }
@@ -77,7 +78,14 @@ def pin_status() -> dict[str, Any]:
         capture_output=True,
         text=True,
     ).stdout.strip()
-    return {"recorded": recorded, "head": head, "ok": recorded == head == PIN}
+    changed = subprocess.run(
+        ["git", "--no-optional-locks", "-C", str(UPSTREAM), "status", "--porcelain",
+         "--untracked-files=all", "--", "starlette"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return {"recorded": recorded, "head": head, "ok": recorded == head == PIN and not changed}
 
 
 async def body_disconnect_outcome() -> str:
